@@ -22,7 +22,9 @@ concurrency:
 
 jobs:
   package:
-    if: github.repository == 'vinzdg/codenotch'
+    # No guard on the build: it is ad-hoc signed and needs no identity, secret
+    # or notarization credential, so any repository can produce the artifact.
+    # Only the preview release step below is opt-in.
     name: Unsigned app bundle
     # Only the preview release step writes anything; the token is read-only by
     # default on this repository, and `gh release create` fails without this.
@@ -102,8 +104,15 @@ jobs:
       # Marked a prerelease so GitHub keeps the "Latest" badge on the real
       # release, and refreshed in place rather than deleted and recreated, so
       # watchers are notified once rather than on every merge.
+      #
+      # Opt-in: a public, rolling download of every merge is a distribution
+      # decision, not something a build should start doing on its own. Set the
+      # repository variable PUBLISH_PREVIEW_RELEASE to `true` to turn it on;
+      # until then main still gets the artifact above and nothing is published.
       - name: Publish the preview release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: >-
+          github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+          && vars.PUBLISH_PREVIEW_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.value }}

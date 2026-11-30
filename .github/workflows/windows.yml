@@ -16,7 +16,8 @@ on:
 
 jobs:
   build:
-    if: github.repository == 'vinzdg/codenotch'
+    # No guard, for the same reason CI has none: building and testing the port
+    # needs no secret and writes nothing.
     name: Build and test
     runs-on: windows-latest
     defaults:
@@ -72,7 +73,6 @@ jobs:
   # The same crate builds on Linux, where the Win32 paths compile out. Kept to a
   # build and the tests: there is no runner with a desktop to show a notch on.
   linux:
-    if: github.repository == 'vinzdg/codenotch'
     name: Build and test (Linux)
     runs-on: ubuntu-latest
     defaults:
