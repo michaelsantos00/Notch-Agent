@@ -22,9 +22,10 @@ on:
 
 jobs:
   package:
-    # workflow_dispatch is let through so a fork can try the installer before
-    # opening a pull request; every other trigger only runs here.
-    if: github.repository == 'vinzdg/codenotch' || github.event_name == 'workflow_dispatch'
+    # No guard: the installer builds without any secret. TAURI_SIGNING_PRIVATE_KEY
+    # only adds the updater artifacts, and every step that needs it checks for it
+    # first, so a repository without the key still gets a green run and an
+    # installer.
     name: NSIS installer
     # Only the release step writes anything; `gh release upload` fails without it.
     permissions:
@@ -164,7 +165,7 @@ jobs:
             platforms = [ordered]@{
               'windows-x86_64' = [ordered]@{
                 signature = $signature
-                url = "https://github.com/vinzdg/codenotch/releases/download/v$version/NotchAgent-Setup.nsis.zip"
+                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/NotchAgent-Setup.nsis.zip"
               }
             }
           }
@@ -191,8 +192,11 @@ jobs:
 
       # Last, and only once the installer is up: latest.json is what sends every
       # installed copy to that file, so it must never name one that is not there yet.
-      # An unsigned build is refused rather than published — the updater would reject
-      # the download anyway, and a feed nobody can use is worse than no feed.
+      # An unsigned build is skipped rather than published — the updater would reject
+      # the download anyway, and a feed nobody can use is worse than no feed. Skipped
+      # with a warning, not failed: a repository without the key (this one ships its
+      # updates manually) should not see every release turn red over a feed it does
+      # not have.
       - name: Publish the update feed
         if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')
         env:
@@ -201,7 +205,8 @@ jobs:
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           if ($env:SIGNED -ne 'true') {
-            throw 'No TAURI_SIGNING_PRIVATE_KEY, so this release carries no update feed and no installed copy will see it. The installer above is fine; see windows/README.md to make the key.'
+            Write-Host '::warning::No TAURI_SIGNING_PRIVATE_KEY, so this release carries no update feed and no installed copy will see it. The installer above is fine; see windows/README.md to make the key.'
+            exit 0
           }
           $feed = Get-Content latest.json -Raw | ConvertFrom-Json
           if (-not $feed.platforms.'windows-x86_64'.signature) {

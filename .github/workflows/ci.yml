@@ -7,7 +7,8 @@ on:
 
 jobs:
   test:
-    if: github.repository == 'vinzdg/codenotch'
+    # No guard: unit tests need no identity, secret or write access, so they
+    # run on every push and pull request wherever this workflow lives.
     name: Unit tests
     # macOS 26, because that is what the app targets. An older image ships an
     # Xcode that cannot read the project at all — `objectVersion 77` is a
